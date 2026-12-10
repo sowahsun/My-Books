@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>本地包配置一键复制</title>
+    <style>
+      :root {
+        --bg: #f4f6f4;
+        --card: #ffffff;
+        --ink: #1c2420;
+        --ink-soft: #5a665f;
+        --line: #dde3de;
+        --accent: #2e7d46;
+        --accent-press: #256b3b;
+        --accent-ink: #ffffff;
+        --addr-bg: #eef1ee;
+        --ok: #2e7d46;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #121613;
+          --card: #1b201c;
+          --ink: #e8ede9;
+          --ink-soft: #9aa79e;
+          --line: #2c332d;
+          --accent: #3f9d5c;
+          --accent-press: #34854d;
+          --accent-ink: #0d120e;
+          --addr-bg: #232924;
+          --ok: #6fce8a;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+        padding: 20px 16px calc(28px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      main { max-width: 560px; margin: 0 auto; }
+      h1 {
+        font-size: 22px;
+        line-height: 1.35;
+        margin: 8px 0 6px;
+        font-weight: 700;
+      }
+      .lead {
+        margin: 0 0 22px;
+        color: var(--ink-soft);
+        font-size: 15px;
+        line-height: 1.6;
+      }
+      .item {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px 16px 16px;
+        margin-bottom: 16px;
+      }
+      .item h2 {
+        font-size: 16px;
+        margin: 0 0 4px;
+        font-weight: 700;
+      }
+      .item p.note {
+        margin: 0 0 12px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: var(--ink-soft);
+      }
+      .addr {
+        display: block;
+        background: var(--addr-bg);
+        border-radius: 10px;
+        padding: 12px;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 13.5px;
+        line-height: 1.55;
+        word-break: break-all;
+        user-select: text;
+        -webkit-user-select: text;
+        margin-bottom: 14px;
+      }
+      button.copy {
+        display: block;
+        width: 100%;
+        min-height: 52px;
+        border: none;
+        border-radius: 10px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-size: 17px;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        padding: 12px 16px;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button.copy:active { background: var(--accent-press); }
+      button.copy.done { background: var(--accent-press); }
+      .tip {
+        margin: 18px 2px 0;
+        font-size: 13px;
+        line-height: 1.65;
+        color: var(--ink-soft);
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translateX(-50%) translateY(16px);
+        background: var(--ink);
+        color: var(--bg);
+        font-size: 14px;
+        padding: 10px 18px;
+        border-radius: 999px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .2s ease, transform .2s ease;
+        max-width: calc(100vw - 32px);
+        text-align: center;
+        z-index: 10;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>本地包配置地址</h1>
+      <p class="lead">点下面的按钮，把地址复制下来，再粘贴到 FongMi 的配置框里就行。</p>
+
+      <section class="item">
+        <h2>多仓地址</h2>
+        <p class="note">导入这个地址，会一次带入本地包配置和远程接口两个配置，本地的排第一。</p>
+        <span class="addr" id="addr-duocang">https://raw.githubusercontent.com/sowahsun/My-Books/main/duocang.json</span>
+        <button class="copy" type="button" data-target="addr-duocang">一键复制多仓地址</button>
+      </section>
+
+      <section class="item">
+        <h2>本地接口</h2>
+        <p class="note">手机或电视本地的配置文件，不依赖网络，下载好本地包以后用这个。</p>
+        <span class="addr" id="addr-local">file://FongMi_Local/jiekou.json</span>
+        <button class="copy" type="button" data-target="addr-local">一键复制本地接口</button>
+      </section>
+
+      <p class="tip">如果点按钮没复制成功，长按上面的地址，手动选中复制也一样。</p>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      (function () {
+        var toast = document.getElementById('toast');
+        var toastTimer = null;
+
+        function showToast(msg) {
+          toast.textContent = msg;
+          toast.classList.add('show');
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () {
+            toast.classList.remove('show');
+          }, 2200);
+        }
+
+        // 微信内置浏览器兼容写法：临时 textarea + execCommand
+        function copyWithTextarea(text) {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', 'readonly');
+          ta.style.position = 'fixed';
+          ta.style.top = '0';
+          ta.style.left = '0';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          var ok = false;
+          try {
+            ok = document.execCommand('copy');
+          } catch (e) {
+            ok = false;
+          }
+          document.body.removeChild(ta);
+          return ok;
+        }
+
+        function copyText(text, done) {
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(function () {
+              done(true);
+            }, function () {
+              done(copyWithTextarea(text));
+            });
+          } else {
+            done(copyWithTextarea(text));
+          }
+        }
+
+        var buttons = document.querySelectorAll('button.copy');
+        for (var i = 0; i < buttons.length; i++) {
+          (function (btn) {
+            var original = btn.textContent;
+            btn.addEventListener('click', function () {
+              var el = document.getElementById(btn.getAttribute('data-target'));
+              var text = el.textContent.replace(/\s+/g, ' ').trim();
+              copyText(text, function (ok) {
+                if (ok) {
+                  btn.textContent = '已复制';
+                  btn.classList.add('done');
+                  showToast('已复制到剪贴板');
+                  setTimeout(function () {
+                    btn.textContent = original;
+                    btn.classList.remove('done');
+                  }, 2000);
+                } else {
+                  showToast('复制失败，请长按地址手动复制');
+                }
+              });
+            });
+          })(buttons[i]);
+        }
+      })();
+    </script>
+  </body>
+</html>
